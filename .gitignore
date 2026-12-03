@@ -1,0 +1,20 @@
+
+# Dépendances
+node_modules/
+
+# Fichiers générés par Next.js
+.next/
+next-env.d.ts
+tsconfig.tsbuildinfo
+
+# Rapports et fichiers temporaires des tests
+coverage/
+reports/
+.stryker-tmp/
+test-results/
+playwright-report/
+
+# Variables d'environnement et secrets
+.env
+.env.local
+.env.*.local
