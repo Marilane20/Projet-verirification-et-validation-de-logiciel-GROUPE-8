@@ -5,10 +5,41 @@ jobs:
   tests:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npm run typecheck
-      - run: npm test
+      - run: npx vitest run --config vitest.ci.config.ts --coverage
       - run: npx next build
+  anomalies:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx vitest run --config vitest.ano.config.ts
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm audit --audit-level=high
+      - name: Semgrep
+        run: >-
+          docker run --rm --entrypoint semgrep
+          -v "$GITHUB_WORKSPACE:/src"
+          semgrep/semgrep@sha256:0c8dfa7aa1ca8c50233ec9110e8cd88d139dedd603d56507493f74c6f4b3e062
+          scan --config p/default --severity ERROR --error
+          --exclude node_modules --exclude .next --exclude coverage
+          --exclude docs/lot8/rapports /src
+      - name: Trivy dependencies
+        run: >-
+          docker run --rm
+          -v "$GITHUB_WORKSPACE:/work"
+          aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+          fs --scanners vuln --severity HIGH,CRITICAL --exit-code 1 /work
