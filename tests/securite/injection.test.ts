@@ -15,6 +15,18 @@ describe('Prévention des injections', () => {
     expect(reponse.statut).toBe(400);
   });
 
+  test('EF-ADM-01 · risque non répertorié : traite q comme du texte littéral', async () => {
+    const recherche = '{"$ne":null}';
+    const reponse = await api(
+      'GET',
+      `/api/admin/courses?q=${encodeURIComponent(recherche)}`,
+      { jeton: await jetonAdmin() },
+    );
+
+    expect(reponse.statut).toBe(200);
+    expect(reponse.donnees).toEqual([]);
+  });
+
   test('Injection JSON · risque non répertorié : rejette les opérateurs NoSQL sur les identifiants', async () => {
     const reponse = await api('POST', '/api/auth/connexion', {
       corps: {
