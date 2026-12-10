@@ -113,3 +113,209 @@ Deux cas supplémentaires ciblent un défaut probable d’implémentation de la 
 - **ANO-MC/DC-8** : `A=V,B=F,C=V,D=F,E=V` (nouveau mais suspendu) -> attendu CDC `F`.
 
 Ces cas ne remplacent pas le jeu MC/DC minimal ; ils servent à révéler une anomalie de priorité logique (`&&` / `||`) dans `estEligible`.
+
+
+## 7. Rapports d'anomalie (Annexe A)
+
+### ANO-01 — Éligibilité acceptée à tort pour un nouveau chauffeur non conforme
+
+**Identifiant et titre**  
+ANO-01 : un chauffeur “nouveau” (< 10 courses) est considéré éligible même s’il est trop loin ou suspendu
+
+**Exigence violée**  
+EF-ATT-01 (CDC v1.0) — attribution / éligibilité chauffeur
+
+**Environnement**
+- Projet : BendSkin Go (Groupe 8)
+- Branche/commit : lot3 / 740cef5
+- Mode : tests unitaires (Vitest), exécution locale Node.js
+- OS : Windows
+- Date de constat : 2026-12-10
+
+**Étapes de reproduction**
+1. Exécuter : 
+pm run test:ano -- tests/unit/ANO-eligibilite.mcdc.test.ts
+2. Observer les cas MC/DC-7 et MC/DC-8.
+
+Données (résumé) :
+- Départ : { lat: 4.0511, lon: 9.7679 }
+- MC/DC-7 : chauffeur disponible, non suspendu, trop loin (>3 km), note absente, 
+bCourses=5
+- MC/DC-8 : chauffeur disponible, suspendu, proche, note absente, 
+bCourses=5
+
+**Résultat attendu / obtenu**  
+Oracle (CDC EF-ATT-01) : éligible = disponible ET non suspendu ET à 3 km ou moins ET (note moyenne >= 4,0 OU moins de 10 courses). Tolérance : aucune (booléen).
+- MC/DC-7 (nouveau mais trop loin) : attendu alse / obtenu 	rue
+- MC/DC-8 (nouveau mais suspendu) : attendu alse / obtenu 	rue
+
+**Test qui le démontre**
+- 	ests/unit/ANO-eligibilite.mcdc.test.ts
+  - ANO - EF-ATT-01 éligibilité chauffeur (défauts révélés) > ANO-MC/DC-7 ...
+  - ANO - EF-ATT-01 éligibilité chauffeur (défauts révélés) > ANO-MC/DC-8 ...
+
+**Sévérité et priorité**
+- Sévérité : Majeure
+- Priorité : Haute  
+Justification : un chauffeur non conforme (trop éloigné ou suspendu) peut être attribué, ce qui viole une règle métier explicite.
+
+**Technique qui l’a révélé**  
+MC/DC (table de vérité + jeu minimal) sur la condition d’éligibilité, complété par 2 cas d’anomalie ciblés.
+
+**Hypothèse de cause**  
+Dans src/domain/regles.ts, estEligible utilise c.disponible && !c.suspendu && proche && bienNote || nouveau ; la priorité de && sur || fait que 
+ouveau peut rendre la condition vraie même si d’autres contraintes échouent.
+
+---
+
+### ANO-02 — Calcul des minutes d’attente incorrect (mélange secondes/minutes)
+
+**Identifiant et titre**  
+ANO-02 : minutesAttente calcule des minutes d’attente erronées à partir de secondes
+
+**Exigence violée**  
+EF-TAR-04 (CDC v1.0) — minutes d’attente facturables
+
+**Environnement**
+- Projet : BendSkin Go (Groupe 8)
+- Branche/commit : lot3 / 740cef5
+- Mode : tests unitaires (Vitest), exécution locale Node.js
+- OS : Windows
+- Date de constat : 2026-12-10
+
+**Étapes de reproduction**
+1. Exécuter : 
+pm run test:ano -- tests/unit/ANO-tarif.cdc.test.ts
+2. Observer les cas ANO minutesAttente ...
+
+Données (CDC) : 180 s (franchise), 181 s (1re minute entamée), 240 s (fin minute 1), 241 s (2e minute entamée).
+
+**Résultat attendu / obtenu**  
+Oracle (CDC EF-TAR-04) : 0 si attente <= 180 s ; sinon ceil((attente - 180) / 60). Tolérance : aucune (entier).
+
+| Entrée (s) | Attendu | Obtenu |
+|---:|---:|---:|
+| 180 | 0 | 177 |
+| 181 | 1 | 178 |
+| 240 | 1 | 237 |
+| 241 | 2 | 238 |
+
+Impact observé : 2900m, 240s, jour -> attendu 625 FCFA, obtenu 6525 FCFA.
+
+**Test qui le démontre**
+- 	ests/unit/ANO-tarif.cdc.test.ts
+  - ANO minutesAttente ...
+  - 'ANO 2900m, 240s, jour -> 625 FCFA'
+
+**Sévérité et priorité**
+- Sévérité : Critique (impact financier direct)
+- Priorité : Haute  
+Justification : montant facturé faux dès que l’attente dépasse la franchise, avec surcoût important.
+
+**Technique qui l’a révélé**  
+Tests unitaires paramétrés (valeurs limites / cas de référence CDC).
+
+**Hypothèse de cause**  
+Dans src/domain/tarif.ts, minutesAttente compare/soustrait des secondes avec ATTENTE_GRATUITE_S / 60 (minutes), mélangeant les unités.
+
+---
+
+### ANO-03 — Calcul des tranches kilométriques incorrect sur les multiples exacts
+
+**Identifiant et titre**  
+ANO-03 : 	ranchesKm compte une tranche en trop sur les distances multiples exacts (après le 1er km)
+
+**Exigence violée**  
+EF-TAR-03 (CDC v1.0) — tranches de distance
+
+**Environnement**
+- Projet : BendSkin Go (Groupe 8)
+- Branche/commit : lot3 / 740cef5
+- Mode : tests unitaires (Vitest), exécution locale Node.js
+- OS : Windows
+- Date de constat : 2026-12-10
+
+**Étapes de reproduction**
+1. Exécuter : 
+pm run test:ano -- tests/unit/ANO-tarif.cdc.test.ts
+2. Observer les cas ANO tranchesKm ... et ANO 2000m, 0s, jour ...
+
+Données : 1500 m (fin tranche 1), 2000 m (fin tranche 2).
+
+**Résultat attendu / obtenu**  
+Oracle (CDC EF-TAR-03) : 0 si distance <= 1000 m ; sinon ceil((distance - 1000) / 500). Tolérance : aucune.
+
+| Distance (m) | Attendu | Obtenu |
+|---:|---:|---:|
+| 1500 | 1 | 2 |
+| 2000 | 2 | 3 |
+
+Impact observé : 2000m, 0s, jour -> attendu 500 FCFA, obtenu 525 FCFA.
+
+**Test qui le démontre**
+- 	ests/unit/ANO-tarif.cdc.test.ts
+  - ANO tranchesKm 1500 m ...
+  - ANO tranchesKm 2000 m ...
+  - 'ANO 2000m, 0s, jour -> 500 FCFA ...'
+
+**Sévérité et priorité**
+- Sévérité : Majeure (erreur financière)
+- Priorité : Haute  
+Justification : sur-facturation sur des distances valides (multiples exacts de 500 m après le 1er km).
+
+**Technique qui l’a révélé**  
+Tests unitaires paramétrés (valeurs limites / bornes exactes CDC).
+
+**Hypothèse de cause**  
+Dans src/domain/tarif.ts, 	ranchesKm utilise Math.floor((distanceM - DISTANCE_INCLUSE_M) / TRANCHE_M) + 1 pour le cas > 1000 m, ce qui ajoute une tranche de trop sur les bornes exactes.
+
+---
+
+### ANO-04 — Détection nuit/jour basée sur l’heure locale au lieu de l’heure de Douala
+
+**Identifiant et titre**  
+ANO-04 : estNuit n’utilise pas l’heure de Douala (fuseau) pour appliquer la majoration nuit
+
+**Exigence violée**
+- EF-TAR-06 (CDC v1.0) — tarif de nuit selon l’heure de Douala
+- ENF-HOR-01 (CDC v1.0) — cohérence horaire / fuseau Douala
+
+**Environnement**
+- Projet : BendSkin Go (Groupe 8)
+- Branche/commit : lot3 / 740cef5
+- Mode : tests unitaires (Vitest), TZ=UTC (vitest.config.ts)
+- OS : Windows
+- Date de constat : 2026-12-10
+
+**Étapes de reproduction**
+1. Exécuter : 
+pm run test:ano -- tests/unit/ANO-tarif.cdc.test.ts
+2. Observer les cas ANO estNuit ...
+
+Données :
+- 2026-11-23T22:00:00+01:00 (22h00 Douala, début nuit, borne incluse)
+- 2026-11-24T06:00:00+01:00 (06h00 Douala, fin nuit, borne exclue)
+
+**Résultat attendu / obtenu**  
+Oracle (CDC EF-TAR-06) : nuit si heure Douala >= 22h ou < 6h. Tolérance : aucune.
+
+| Instant (ISO) | Heure Douala | Attendu | Obtenu (TZ=UTC) |
+|---|---:|---:|---:|
+| 2026-11-23T22:00:00+01:00 | 22:00 | 	rue | alse |
+| 2026-11-24T06:00:00+01:00 | 06:00 | alse | 	rue |
+
+**Test qui le démontre**
+- 	ests/unit/ANO-tarif.cdc.test.ts
+  - ANO estNuit '2026-11-23T22:00:00+01:00' ...
+  - ANO estNuit '2026-11-24T06:00:00+01:00' ...
+
+**Sévérité et priorité**
+- Sévérité : Majeure
+- Priorité : Haute  
+Justification : la majoration nuit peut être appliquée ou omise au mauvais moment selon le fuseau machine, ce qui fausse le montant.
+
+**Technique qui l’a révélé**  
+Tests unitaires paramétrés sur bornes horaires (valeurs limites) avec instants ISO en fuseau Douala (+01:00).
+
+**Hypothèse de cause**  
+Dans src/domain/tarif.ts, estNuit utilise heureLocale(d) qui retourne d.getHours() (heure locale du runtime). enDouala(...) existe dans src/domain/temps.ts mais n’est pas utilisé ici.
