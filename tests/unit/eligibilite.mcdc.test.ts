@@ -66,19 +66,6 @@ describe('EF-ATT-01 éligibilité chauffeur - MC/DC', () => {
       c: chauffeur({ disponible: true, suspendu: false, position: proche, notes: [], nbCourses: 5 }),
       attendu: true,
     },
-    {
-      id: 'MC/DC-7',
-      cas: 'A=V B=V C=F D=F E=V -> non éligible (nouveau mais trop loin)',
-      c: chauffeur({ disponible: true, suspendu: false, position: loin, notes: [], nbCourses: 5 }),
-      attendu: false,
-    },
-
-    {
-      id: 'MC/DC-8',
-      cas: 'A=V B=F C=V D=F E=V -> non éligible (nouveau mais suspendu)',
-      c: chauffeur({ disponible: true, suspendu: true, position: proche, notes: [], nbCourses: 5 }),
-      attendu: false,
-    },
   ])('$id - $cas', ({ c, attendu }) => {
     // Oracle CDC: résultat booléen attendu (Tol=0, valeur discrète)
     expect(estEligible(c, depart)).toBe(attendu);

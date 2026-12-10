@@ -14,6 +14,7 @@
     "test:api": "vitest run tests/api",
     "test:couverture": "vitest run --coverage",
     "test:mutation": "stryker run",
+    "test:ano": "vitest run --config vitest.ano.config.ts",
     "test:e2e": "playwright test",
     "demo:reset": "node scripts/reset-demo.mjs"
   },
