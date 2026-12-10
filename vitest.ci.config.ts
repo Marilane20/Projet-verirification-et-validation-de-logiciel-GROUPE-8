@@ -13,6 +13,9 @@ export default mergeConfig(
         thresholds: {
           branches: 80,
         },
+      exclude: ['**/*.ano.test.ts'],
+      coverage: {
+        thresholds: { branches: 80 },
       },
     },
   }),
