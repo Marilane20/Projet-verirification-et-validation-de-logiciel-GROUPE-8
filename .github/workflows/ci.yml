@@ -21,6 +21,41 @@ jobs:
       - run: npm run typecheck
       - run: npm test
 
+  security:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: npm audit — bloquant si vulnérabilité élevée ou critique
+        run: npm audit --audit-level=high --json > docs/lot8/rapports/npm-audit-ci.json
+      - name: Semgrep — gate strict
+        if: always()
+        run: |
+          docker run --rm -v "$GITHUB_WORKSPACE:/src" -w /src semgrep/semgrep:latest \
+            semgrep scan --config auto --error --json \
+            --output docs/lot8/rapports/semgrep-ci.json .
+      - name: Trivy — vulnérabilités, configuration et secrets
+        if: always()
+        run: |
+          docker run --rm -v "$GITHUB_WORKSPACE:/work" aquasec/trivy:latest \
+            fs --scanners vuln,misconfig,secret --severity HIGH,CRITICAL \
+            --exit-code 1 --format json \
+            --output /work/docs/lot8/rapports/trivy-ci.json /work
+      - name: Publier les rapports de sécurité
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: security-reports
+          path: docs/lot8/rapports/*-ci.json
+          if-no-files-found: ignore
+
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 10

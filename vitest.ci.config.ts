@@ -1,13 +1,18 @@
-import { defineConfig, mergeConfig } from 'vitest/config';
+import { defaultExclude, defineConfig, mergeConfig } from 'vitest/config';
 import configurationDeBase from './vitest.config';
 
 export default mergeConfig(
   configurationDeBase,
   defineConfig({
     test: {
-      exclude: ['**/*.ano.test.ts'],
+      exclude: [...defaultExclude, '**/*.ano.test.ts'],
+      env: {
+        TZ: process.env.FUSEAU_CI ?? 'UTC',
+      },
       coverage: {
-        thresholds: { branches: 80 },
+        thresholds: {
+          branches: 80,
+        },
       },
     },
   }),
