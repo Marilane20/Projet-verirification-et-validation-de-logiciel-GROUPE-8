@@ -1,3 +1,24 @@
+# Pipeline d'integration continue — lot 10, etape 1 (pipeline minimal).
+#
+# Notion du cours : seance 9, pipeline d'integration continue.
+#
+# POURQUOI QUATRE JOBS SEPARES ET PAS QUATRE ETAPES DANS UN SEUL JOB
+# Un job s'arrete a la premiere etape en echec. Avec un seul job, un typecheck
+# casse empeche de savoir si le lint passe, si les tests passent, si la
+# couverture tient. Quatre jobs donnent quatre verdicts INDEPENDANTS, et ils
+# tournent EN PARALLELE : c'est ce qui fera tenir le critere « pull request
+# sous 10 minutes » de l'etape 4.
+#
+# CE QUI N'EST PAS ENCORE LA, VOLONTAIREMENT (etape 4 du prompt)
+#   - job build (next build) : il etait dans le pipeline de depart, il revient
+#     a l'etape 4. Perte temporaire assumee, notee au journal.
+#   - mutation Stryker (critere CS-03), E2E Playwright (CS-08),
+#     publication des rapports avec if: always().
+# CE QUI N'EST PAS ENCORE LA (etape 2) : Semgrep, npm audit, Trivy bloquants
+# (critere CS-12).
+name: ci
+
+on: [push, pull_request]
 name: ci
 
 on:
@@ -8,13 +29,36 @@ on:
     - cron: '0 2 * * *'
 
 jobs:
-  tests:
+  # ---------------------------------------------------------------------------
+  # types — verification statique des types. Prompt, etape 1.
+  # ---------------------------------------------------------------------------
+  types:
+    name: types (tsc --noEmit)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
+          # Node 22 : impose par le lot 1 (ligne 176, « Node.js 22, Next.js 15,
+          # TypeScript ; npm ci »). Le poste de developpement est en Node 26 :
+          # divergence connue et assumee, c'est le pipeline qui fait foi.
+          node-version: 22
+          # Garde le cache npm entre les executions. Gain de temps, pas de
+          # correction — mais c'est ce qui fait tenir les 10 minutes.
+          cache: npm
+      # npm ci et PAS npm install : npm ci installe exactement le
+      # package-lock.json, npm install peut le modifier. Lot 1 ligne 176 :
+      # « npm ci ». C'est la condition de la reproductibilite.
+      - run: npm ci
+      - run: npm run typecheck
+
+  # ---------------------------------------------------------------------------
+  # lint — analyse statique. Prompt, etape 1.
+  # ---------------------------------------------------------------------------
+  lint:
+    name: lint (eslint)
+    runs-on: ubuntu-latest
           node-version: 22
           cache: npm
       - run: npm ci
@@ -33,6 +77,46 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: npm run lint
+
+  # ---------------------------------------------------------------------------
+  # tests — unitaires et API, avec couverture, sous plusieurs fuseaux.
+  # Job BLOQUANT : il porte le seuil de couverture de branches du critere de
+  # sortie CS-04 du lot 1 (ligne 208, « Couverture des branches >= 80 % »).
+  # ---------------------------------------------------------------------------
+  tests:
+    name: tests (${{ matrix.fuseau }})
+    runs-on: ubuntu-latest
+    strategy:
+      # fail-fast: false — par defaut, GitHub Actions ANNULE les autres
+      # branches de la matrice des qu'une echoue. Si UTC casse, Africa/Douala
+      # serait annule, et on perdrait justement l'information cherchee : le
+      # defaut depend-il du fuseau ou non ? Ici les trois vont au bout.
+      fail-fast: false
+      matrix:
+        # Trois fuseaux, et non deux. Le prompt en demande deux (UTC et
+        # Africa/Douala) ; lot2.md section 4.5 (ligne 387) en demande TROIS
+        # pour les cas F3-H01 a H15 : « rejoues avec le serveur sous TZ=UTC,
+        # TZ=Africa/Douala et TZ=America/New_York, a instant identique : le
+        # resultat ne doit pas changer (ENF-HOR-01) ».
+        #
+        # POURQUOI America/New_York CHANGE TOUT : Douala est a UTC+1. Un code
+        # qui lit l'heure locale du serveur au lieu de convertir l'instant
+        # vers Douala a RAISON PAR ACCIDENT quand le serveur est a Douala.
+        # Cette branche-la ne peut donc jamais reveler le defaut. UTC le
+        # revele avec 1 h d'ecart ; America/New_York avec 5 h (UTC-5), donc
+        # sur bien plus de frontieres (nuit >= 22 h ou < 6 h, minuit, age).
+        fuseau: [UTC, Africa/Douala, America/New_York]
+    env:
+      # FUSEAU_CI et PAS TZ. Mesure faite sur le poste de developpement :
+      #   TZ=Africa/Douala node -p "process.env.TZ"        -> undefined
+      #   FUSEAU_CI=Africa/Douala node -p "...FUSEAU_CI"   -> Africa/Douala
+      # La couche MSYS de Git Bash (Windows) consomme TZ et la retire de
+      # l'environnement visible par le code : une configuration qui lirait
+      # process.env.TZ serait muette en local. Avec une variable a nous, le
+      # comportement est IDENTIQUE sur Windows et sur Ubuntu, donc verifiable
+      # avant de pousser. vitest.ci.config.ts la lit et la place dans test.env.
+      FUSEAU_CI: ${{ matrix.fuseau }}
       - name: npm audit — bloquant si vulnérabilité élevée ou critique
         run: npm audit --audit-level=high --json > docs/lot8/rapports/npm-audit-ci.json
       - name: Semgrep — gate strict
@@ -66,6 +150,26 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # --coverage est OBLIGATOIRE : coverage.enabled vaut false par defaut, et
+      # le seuil CS-04 n'est evalue que si la couverture est collectee. Sans ce
+      # drapeau, la commande sort en 0 sans rien controler (verifie).
+      - run: npx vitest run --config vitest.ci.config.ts --coverage
+
+  # ---------------------------------------------------------------------------
+  # anomalies — tests ANO-, autorises a echouer.
+  # lot1.md ligne 221 : « Les tests revelant un defaut restent actifs, EN
+  # ECHEC, prefixes ANO- et executes dans un job CI distinct autorise a
+  # echouer (lot 10) ». Critere de sortie CS-14 (ligne 218).
+  # ---------------------------------------------------------------------------
+  anomalies:
+    name: anomalies (ANO-, autorise a echouer)
+    runs-on: ubuntu-latest
+    # continue-on-error: true — l'echec de ce job n'echoue pas le pipeline.
+    # Un test ANO- echoue PAR CONSTRUCTION : il documente un defaut connu que
+    # le TP interdit de corriger. Le role d'une porte bloquante est d'arreter
+    # ce qui est NOUVEAU ; si elle restait rouge en permanence a cause de
+    # defauts connus, le rouge ne serait plus un signal.
+    continue-on-error: true
       - run: npm run build
 
   e2e:
@@ -135,6 +239,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: npx vitest run --config vitest.ano.config.ts
       - run: npm run build
       - name: Seed and run k6
         run: |

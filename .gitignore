@@ -19,6 +19,8 @@ playwright-report/
 .env.local
 .env.*.local
 
-# Documents à conserver localement
+# Documents Markdown et PDF conservés localement
 *.md
 *.pdf
+!README.md
+
