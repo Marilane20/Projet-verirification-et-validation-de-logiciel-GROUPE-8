@@ -12,3 +12,4 @@ export default defineConfig({
     coverage: { provider: 'v8', include: ['src/domain/**', 'src/services/**'], reporter: ['text', 'html'] },
   },
 });
+

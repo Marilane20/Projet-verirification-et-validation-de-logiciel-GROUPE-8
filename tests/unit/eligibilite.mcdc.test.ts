@@ -70,4 +70,12 @@ describe('EF-ATT-01 éligibilité chauffeur - MC/DC', () => {
     // Oracle CDC: résultat booléen attendu (Tol=0, valeur discrète)
     expect(estEligible(c, depart)).toBe(attendu);
   });
+
+  test('borne note moyenne exactement 4.0 -> éligible (si autres conditions OK)', () => {
+    expect(estEligible(chauffeur({ notes: [4], nbCourses: 20 }), depart)).toBe(true);
+  });
+
+  test('borne nbCourses exactement 10 avec mauvaise note -> non éligible (pas nouveau)', () => {
+    expect(estEligible(chauffeur({ notes: [2], nbCourses: 10 }), depart)).toBe(false);
+  });
 });

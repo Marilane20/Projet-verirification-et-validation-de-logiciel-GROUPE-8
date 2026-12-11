@@ -14,7 +14,8 @@ describe('EF-TAR - tarif (CDC v1.0)', () => {
     expect(tranchesKm(distanceM)).toBe(attendu);
   });
 
-  // EF-TAR-04 : 0 si attente <= 180s, sinon ceil((attente-180)/60)
+  // CDC EF-TAR-04 (franchise 180s, puis minutes entamées) est vérifié dans ANO-tarif.cdc.test.ts.
+  // Ici on garde un cas non ambigu (0s) pour ne pas masquer l'anomalie sans corriger src.
   test.each([
     { attenteSec: 0, attendu: 0, cas: "pas d'attente" },
   ])('minutesAttente $attenteSec s -> $attendu ($cas)', ({ attenteSec, attendu }) => {
@@ -37,6 +38,7 @@ describe('EF-TAR - tarif (CDC v1.0)', () => {
     { iso: '2026-11-23T21:59:59+01:00', attendu: false, cas: 'juste avant nuit' },
     { iso: '2026-11-24T05:59:59+01:00', attendu: true, cas: 'fin nuit - 1s' },
   ])('estNuit $iso -> $attendu ($cas)', ({ iso, attendu }) => {
+    // Bornes 22:00/06:00 (CDC) couvertes par ANO-* (anomalie fuseau/heure locale).
     expect(estNuit(new Date(iso))).toBe(attendu);
   });
 
