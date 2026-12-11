@@ -65,18 +65,15 @@
  *   Puis remettre 80.
  */
 import { defineConfig, mergeConfig, defaultExclude } from 'vitest/config';
+import { defaultExclude, defineConfig, mergeConfig } from 'vitest/config';
 import configurationDeBase from './vitest.config';
 
 export default mergeConfig(
   configurationDeBase,
   defineConfig({
     test: {
-      // defaultExclude = exclusions natives de Vitest (node_modules, dist...).
-      // Sans elle, ecrire « exclude » les remplacerait au lieu de s'y ajouter.
       exclude: [...defaultExclude, '**/*.ano.test.ts'],
       env: {
-        // Laisse la matrice du pipeline imposer le fuseau ; UTC par defaut.
-        // FUSEAU_CI et non TZ : voir le point 3b de l'en-tete.
         TZ: process.env.FUSEAU_CI ?? 'UTC',
       },
       coverage: {

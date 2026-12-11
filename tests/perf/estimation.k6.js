@@ -2,6 +2,7 @@
 // Objectif de niveau de service (SLO) du cahier des charges : p95 < 300 ms, erreurs < 1 %.
 import http from 'k6/http';
 import { check } from 'k6';
+import { creerCorpsEstimation } from './donnees-estimation.k6.js';
 
 export const options = {
   stages: [
@@ -18,10 +19,8 @@ export const options = {
 const BASE = __ENV.BASE_URL || 'http://localhost:3000';
 
 export default function () {
-  const corps = JSON.stringify({
-    depart: { lat: 4.05 + Math.random() * 0.02, lon: 9.76 + Math.random() * 0.02 },
-    arrivee: { lat: 4.06 + Math.random() * 0.02, lon: 9.78 + Math.random() * 0.02 },
-  });
+  const iteration = (__VU - 1) * 1_000_000 + __ITER;
+  const corps = JSON.stringify(creerCorpsEstimation(iteration));
   const r = http.post(`${BASE}/api/estimations`, corps, { headers: { 'Content-Type': 'application/json' } });
   check(r, { 'statut 200': x => x.status === 200 });
 }

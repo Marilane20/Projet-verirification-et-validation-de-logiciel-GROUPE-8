@@ -62,6 +62,9 @@ export default defineConfig({
   test: {
     include: ['tests/**/*.ano.test.ts'],
     passWithNoTests: true,
+  oxc: configurationDeBase.oxc,
+  test: {
+    include: ['tests/**/*.ano.test.ts'],
     environment: 'node',
     env: configurationDeBase.test?.env,
   },
