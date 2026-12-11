@@ -1,11 +1,11 @@
-import { describe, expect, test } from 'vitest';
+﻿import { describe, expect, test } from 'vitest';
 import { estEligible } from '../../src/domain/regles';
 import type { Chauffeur } from '../../src/domain/modeles';
 import type { Point } from '../../src/domain/geo';
 
 const depart: Point = { lat: 4.0511, lon: 9.7679 };
-const proche: Point = { lat: 4.0511, lon: 9.7679 }; // 0 m du départ
-const loin: Point = { lat: 4.1, lon: 9.7679 }; // > 3 km du départ
+const proche: Point = { lat: 4.0511, lon: 9.7679 }; // 0 m du depart
+const loin: Point = { lat: 4.1, lon: 9.7679 }; // > 3 km du depart
 
 function chauffeur(partiel: Partial<Chauffeur>): Chauffeur {
   return {
@@ -27,47 +27,55 @@ function chauffeur(partiel: Partial<Chauffeur>): Chauffeur {
   };
 }
 
-// CDC EF-ATT-01 : éligible = disponible ET non suspendu ET <=3km ET (note>=4.0 OU nbCourses<10)
-describe('EF-ATT-01 éligibilité chauffeur - MC/DC', () => {
+// CDC EF-ATT-01 : eligible = disponible ET non suspendu ET <=3km ET (note>=4.0 OU nbCourses<10)
+describe('EF-ATT-01 eligibilite chauffeur - MC/DC', () => {
   test.each([
     {
       id: 'MC/DC-1',
-      cas: 'A=V B=V C=V D=V E=F -> éligible (référence)',
+      cas: 'A=V B=V C=V D=V E=F -> eligible (reference)',
       c: chauffeur({ disponible: true, suspendu: false, position: proche, notes: [4, 5], nbCourses: 20 }),
       attendu: true,
     },
     {
       id: 'MC/DC-2',
-      cas: 'A=F B=V C=V D=V E=F -> non éligible (indépendance A)',
+      cas: 'A=F B=V C=V D=V E=F -> non eligible (independance A)',
       c: chauffeur({ disponible: false, suspendu: false, position: proche, notes: [4, 5], nbCourses: 20 }),
       attendu: false,
     },
     {
       id: 'MC/DC-3',
-      cas: 'A=V B=F C=V D=V E=F -> non éligible (indépendance B)',
+      cas: 'A=V B=F C=V D=V E=F -> non eligible (independance B)',
       c: chauffeur({ disponible: true, suspendu: true, position: proche, notes: [4, 5], nbCourses: 20 }),
       attendu: false,
     },
     {
       id: 'MC/DC-4',
-      cas: 'A=V B=V C=F D=V E=F -> non éligible (indépendance C)',
+      cas: 'A=V B=V C=F D=V E=F -> non eligible (independance C)',
       c: chauffeur({ disponible: true, suspendu: false, position: loin, notes: [4, 5], nbCourses: 20 }),
       attendu: false,
     },
     {
       id: 'MC/DC-5',
-      cas: 'A=V B=V C=V D=F E=F -> non éligible (indépendance D, paire avec cas 6)',
+      cas: 'A=V B=V C=V D=F E=F -> non eligible (independance D, paire avec cas 6)',
       c: chauffeur({ disponible: true, suspendu: false, position: proche, notes: [2, 3], nbCourses: 20 }),
       attendu: false,
     },
     {
       id: 'MC/DC-6',
-      cas: 'A=V B=V C=V D=F E=V -> éligible (indépendance E, nouveau chauffeur)',
+      cas: 'A=V B=V C=V D=F E=V -> eligible (independance E, nouveau chauffeur)',
       c: chauffeur({ disponible: true, suspendu: false, position: proche, notes: [], nbCourses: 5 }),
       attendu: true,
     },
-  ])('$id - $cas', ({ c, attendu }) => {
-    // Oracle CDC: résultat booléen attendu (Tol=0, valeur discrète)
+  ])(' - ', ({ c, attendu }) => {
+    // Oracle CDC: resultat booleen attendu (Tol=0, valeur discrete)
     expect(estEligible(c, depart)).toBe(attendu);
+  });
+
+  test('borne note moyenne exactement 4.0 -> eligible (si autres conditions OK)', () => {
+    expect(estEligible(chauffeur({ notes: [4], nbCourses: 20 }), depart)).toBe(true);
+  });
+
+  test('borne nbCourses exactement 10 avec mauvaise note -> non eligible (pas nouveau)', () => {
+    expect(estEligible(chauffeur({ notes: [2], nbCourses: 10 }), depart)).toBe(false);
   });
 });
