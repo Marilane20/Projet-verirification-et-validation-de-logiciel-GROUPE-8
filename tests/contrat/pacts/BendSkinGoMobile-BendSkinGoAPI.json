@@ -1,0 +1,97 @@
+{
+  "consumer": {
+    "name": "BendSkinGoMobile"
+  },
+  "interactions": [
+    {
+      "description": "une consultation de course par son proprietaire",
+      "providerStates": [
+        {
+          "name": "Aicha Mbarga possede la course payee crs-demo-1"
+        }
+      ],
+      "request": {
+        "headers": {
+          "Authorization": "Bearer jeton-pact-passager"
+        },
+        "matchingRules": {
+          "header": {
+            "Authorization": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^Bearer .+$"
+                }
+              ]
+            }
+          }
+        },
+        "method": "GET",
+        "path": "/api/courses/crs-demo-1"
+      },
+      "response": {
+        "body": {
+          "etat": "PAYEE",
+          "id": "crs-demo-1"
+        },
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "status": 200
+      }
+    },
+    {
+      "description": "une demande valide d estimation du tarif",
+      "request": {
+        "body": {
+          "arrivee": {
+            "lat": 4.0521,
+            "lon": 9.7679
+          },
+          "attenteSec": 0,
+          "depart": {
+            "lat": 4.0511,
+            "lon": 9.7679
+          },
+          "heure": "2026-11-23T10:00:00+01:00"
+        },
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "method": "POST",
+        "path": "/api/estimations"
+      },
+      "response": {
+        "body": {
+          "detail": {
+            "minutesAttente": 0,
+            "nuit": false,
+            "tranches": 0
+          },
+          "distanceM": 139,
+          "montant": 500
+        },
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "status": 200
+      }
+    }
+  ],
+  "metadata": {
+    "pact-js": {
+      "version": "17.1.4"
+    },
+    "pactRust": {
+      "ffi": "0.5.8",
+      "models": "1.3.16"
+    },
+    "pactSpecification": {
+      "version": "3.0.0"
+    }
+  },
+  "provider": {
+    "name": "BendSkinGoAPI"
+  }
+}
