@@ -1,4 +1,4 @@
-﻿import { describe, expect, test } from 'vitest';
+import { describe, expect, test } from 'vitest';
 import { ageRevolu, enDouala, heureLocale, parseDateIso } from '../../src/domain/temps';
 
 describe('temps', () => {

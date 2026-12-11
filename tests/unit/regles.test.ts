@@ -1,4 +1,4 @@
-﻿import { describe, expect, test } from 'vitest';
+import { describe, expect, test } from 'vitest';
 import {
   choisirChauffeur,
   commission,
@@ -69,7 +69,7 @@ describe('regles', () => {
     expect(commission(999)).toBe(149);
   });
 
-  test('choisirChauffeur prend le plus proche eligible', () => {
+  test('choisirChauffeur prend le plus proche éligible', () => {
     const cProche = chauffeur({ id: 'c-proche', position: proche });
     const cLoin = chauffeur({ id: 'c-loin', position: plusLoin });
     expect(choisirChauffeur([cLoin, cProche], depart)?.id).toBe('c-proche');
@@ -86,13 +86,13 @@ describe('regles', () => {
     expect(choisirChauffeur(candidats, depart)?.id).toBe('a-nouveau');
   });
 
-  test('choisirChauffeur departage par id si meme distance', () => {
+  test('choisirChauffeur départage par id si même distance', () => {
     const b = chauffeur({ id: 'b', position: proche });
     const a = chauffeur({ id: 'a', position: proche });
     expect(choisirChauffeur([b, a], depart)?.id).toBe('a');
   });
 
-  test('choisirChauffeur retourne null si aucun candidat eligible', () => {
+  test('choisirChauffeur retourne null si aucun candidat éligible', () => {
     expect(choisirChauffeur([chauffeur({ disponible: false })], depart)).toBeNull();
   });
 });

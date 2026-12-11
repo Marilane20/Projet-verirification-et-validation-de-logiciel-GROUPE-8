@@ -1,4 +1,4 @@
-﻿import { describe, expect, test } from 'vitest';
+import { describe, expect, test } from 'vitest';
 import {
   motDePasseValide,
   nomValide,
@@ -107,7 +107,7 @@ describe('validation - inscriptions', () => {
     }, new Date('2026-06-01T10:00:00Z'))).toEqual({});
   });
 
-  test('chauffeur invalide -> erreurs presentes', () => {
+  test('chauffeur invalide -> erreurs présentes', () => {
     const e = validerChauffeur({
       nom: '1',
       telephone: '000',
