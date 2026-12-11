@@ -6,7 +6,7 @@
  * Référentiel : cahier des charges BendSkin Go v1.0.
  */
 import assert from 'node:assert/strict';
-import { beforeEach, describe, expect, test } from 'vitest';
+import { beforeEach, describe, expect, test ,vi} from 'vitest';
 import { api, reinitialiser, type Reponse } from '../helpers/api';
 
 type ReponseInscription = {
@@ -2039,6 +2039,108 @@ describe('LOT 4 - Frontières temporelles à Douala', () => {
   );
 
 });
+
+
+/**
+ * LOT 4 - Confirmation du calcul de l'âge.
+ *
+ * Références :
+ * - EF-CHF-06
+ * - ENF-HOR-01
+ *
+ * Technique : analyse des valeurs limites
+ * avec maîtrise de l'horloge du processus.
+ */
+describe('LOT 4 - Confirmation ANO-09', () => {
+
+  test.each([
+    {
+      id: 'ANO-09 | API-CHF-139',
+      horloge: '2026-11-23T23:59:59+01:00',
+      statut: 400,
+    },
+    {
+      id: 'API-CHF-140',
+      horloge: '2026-11-24T00:00:00+01:00',
+      statut: 201,
+    },
+    {
+      id: 'API-CHF-141',
+      horloge: '2026-11-24T00:00:01+01:00',
+      statut: 201,
+    },
+  ])(
+    '$id | EF-CHF-06 et ENF-HOR-01 : âge à $horloge',
+    async ({ horloge, statut }) => {
+
+      vi.useFakeTimers({
+        toFake: ['Date'],
+      });
+
+      try {
+
+        vi.setSystemTime(new Date(horloge));
+
+        const r = await api<{
+          id?: string;
+          erreur?: string;
+          erreurs?: Record<string, string>;
+        }>(
+          'POST',
+          '/api/chauffeurs',
+          {
+            maintenant: horloge,
+            corps: {
+              nom: 'Paul Test',
+              telephone: '+237698123490',
+              motDePasse: 'Test2026!',
+              permis: 'LT9876543',
+              plaque: 'LT 987 AB',
+              dateNaissance: '2005-11-24',
+              anneeMoto: 2022,
+              position: {
+                lat: 4.0511,
+                lon: 9.7679,
+              },
+            },
+          }
+        );
+
+        console.log('[Confirmation ANO-09]', {
+          horlogeRequete: horloge,
+          horlogeProcessus: new Date().toISOString(),
+          dateNaissance: '2005-11-24',
+          attendu: statut,
+          observe: r.statut,
+          reponse: r.donnees,
+        });
+
+        expect(r.statut).toBe(statut);
+
+        if (statut === 400) {
+          expect(typeof r.donnees.erreur)
+            .toBe('string');
+
+          expect(typeof r.donnees.erreurs?.dateNaissance)
+            .toBe('string');
+        }
+
+        if (statut === 201) {
+          expect(typeof r.donnees.id)
+            .toBe('string');
+        }
+
+      } finally {
+
+        vi.useRealTimers();
+
+      }
+
+    }
+  );
+
+});
+
 
 
 

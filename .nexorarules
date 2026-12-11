@@ -1,5 +1,0 @@
-# Nexora rules — React / Next.js
-
-- Use functional React components with TypeScript
-- Prefer hooks (useState, useEffect, useMemo, useCallback)
-- Follow Next.js App Router conventions for routing

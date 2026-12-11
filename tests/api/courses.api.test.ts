@@ -2873,7 +2873,7 @@ describe('LOT 4 - I2 Suspension des chauffeurs', () => {
 
   // Suspension au troisième avertissement.
   test(
-    'API-CRS-79 | F6-R5 et EF-ATT-01 : exclusion après trois annulations',
+    'ANO-13 | API-CRS-79 | F6-R5 et EF-ATT-01 : exclusion après trois annulations',
     async () => {
 
       const nouveau =
@@ -3330,7 +3330,7 @@ describe('LOT 4 - I3 Contrôle des débits', () => {
   // I3.3 - Deux demandes de paiement concurrentes.
 
   test(
-    'ANO-14 | API-CRS-83 | EF-PAI-05 et 07 : paiement concurrent sans débit observé',
+  'API-CRS-83 | EF-PAI-03/05/07 : absence de double débit concurrent',
     async () => {
 
       const { id, passager } =
@@ -3779,7 +3779,7 @@ console.log(
  * Références : EF-PAI-04, EF-PAI-05.
  */
 test(
-  'ANO-14 | API-CRS-89 | EF-PAI-05 : paiement unique avec latence de 3000 ms',
+  'API-CRS-89 | EF-PAI-05 : paiement unique avec latence de 3000 ms',
   async () => {
 
     const { id, passager } =

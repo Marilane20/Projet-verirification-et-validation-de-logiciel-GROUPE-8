@@ -1,5 +1,4 @@
-
-import { beforeEach, describe, expect, test } from 'vitest';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { api,
   reinitialiser,
   jetonAdmin,
@@ -857,7 +856,365 @@ test('ANO-07 | API-AUT-60 | EF-AUT-03 et ENF-SEC-01 : interdit la lecture de la 
 });
 
 
+/**
+ * LOT 4 - Groupe F
+ * Expiration du jeton d'authentification.
+ *
+ * Références : EF-AUT-03 et EF-AUT-04.
+ * Technique : analyse des valeurs limites.
+ *
+ * Contrôle de l'horloge avec Vitest.
+ */
+describe('LOT 4 - Expiration du jeton', () => {
+
+  const emission = new Date(
+    '2026-11-23T10:00:00+01:00'
+  );
+
+  test.each([
+    {
+      id: 'API-AUT-62',
+      secondes: 7199,
+      statut: 200,
+    },
+    {
+      id: 'API-AUT-63',
+      secondes: 7200,
+      statut: 401,
+    },
+    {
+      id: 'API-AUT-64',
+      secondes: 7201,
+      statut: 401,
+    },
+  ])(
+    '$id | EF-AUT-03 et EF-AUT-04 : utilisation du jeton après $secondes secondes',
+    async ({ secondes, statut }) => {
+
+      // Contrôler uniquement l'horloge Date.
+      vi.useFakeTimers({
+        toFake: ['Date'],
+      });
+
+      try {
+
+        vi.setSystemTime(emission);
+
+        const connexion = await api<{
+          token: string;
+          role: string;
+          id: string;
+        }>(
+          'POST',
+          '/api/auth/connexion',
+          {
+            corps: {
+              telephone: '+237600000000',
+              motDePasse: 'admin-bendskin-2026',
+            },
+            maintenant: emission.toISOString(),
+          }
+        );
+
+        expect(connexion.statut).toBe(200);
+
+        const jeton = connexion.donnees.token;
+
+        expect(typeof jeton).toBe('string');
+        expect(jeton.length).toBeGreaterThan(0);
+
+        // Vérifier que le jeton est valide
+        // immédiatement après son émission.
+        const initiale = await api(
+          'GET',
+          '/api/admin/stats',
+          {
+            jeton,
+            maintenant: emission.toISOString(),
+          }
+        );
+
+        expect(initiale.statut).toBe(200);
+
+        // Avancer l'horloge du processus.
+        const utilisation = new Date(
+          emission.getTime() + secondes * 1000
+        );
+
+        vi.setSystemTime(utilisation);
+
+        // Réutiliser le même jeton.
+        const r = await api<{
+          erreur?: string;
+        }>(
+          'GET',
+          '/api/admin/stats',
+          {
+            jeton,
+            maintenant: utilisation.toISOString(),
+          }
+        );
+
+        console.log('[Expiration du jeton]', {
+          emission: emission.toISOString(),
+          utilisation: utilisation.toISOString(),
+          horlogeProcessus: new Date().toISOString(),
+          secondes,
+          attendu: statut,
+          observe: r.statut,
+        });
+
+        expect(r.statut).toBe(statut);
+
+        if (statut === 401) {
+          expect(typeof r.donnees.erreur)
+            .toBe('string');
+        }
+
+      } finally {
+
+        // Restaurer l'heure réelle, même
+        // lorsque le test échoue.
+        vi.useRealTimers();
+
+      }
+
+    }
+  );
+
+});
 
 
+/**
+ * LOT 4 - Groupe G
+ * Champs obligatoires et erreurs de validation.
+ *
+ * Références :
+ * - EF-AUT-01
+ * - EF-CHF-01 à 03
+ * - Section 4 du CDC
+ *
+ * Techniques :
+ * - Classes d'équivalence.
+ * - Variation d'un champ à la fois.
+ * - Validation de plusieurs champs.
+ */
+describe('LOT 4 - Champs obligatoires et erreurs de validation', () => {
 
+  type ReponseValidation = {
+    erreur?: string;
+    erreurs?: Record<string, string>;
+  };
+
+  test.each([
+    {
+      id: 'API-AUT-65',
+      champ: 'nom',
+      corps: {
+        telephone: '+237698123465',
+        motDePasse: 'Test2026!',
+      },
+    },
+    {
+      id: 'API-AUT-66',
+      champ: 'telephone',
+      corps: {
+        nom: 'Marie Kamga',
+        motDePasse: 'Test2026!',
+      },
+    },
+    {
+      id: 'API-AUT-67',
+      champ: 'motDePasse',
+      corps: {
+        nom: 'Marie Kamga',
+        telephone: '+237698123467',
+      },
+    },
+  ])(
+    '$id | EF-AUT-01 : refuse une inscription sans $champ',
+    async ({ champ, corps }) => {
+
+      const r = await api<ReponseValidation>(
+        'POST',
+        '/api/auth/inscription',
+        { corps }
+      );
+
+      console.log('[Validation]', {
+        champAbsent: champ,
+        statut: r.statut,
+        reponse: r.donnees,
+      });
+
+      expect(r.statut).toBe(400);
+
+      expect(typeof r.donnees.erreur)
+        .toBe('string');
+
+      expect(r.donnees.erreurs)
+        .toHaveProperty(champ);
+
+      expect(typeof r.donnees.erreurs?.[champ])
+        .toBe('string');
+
+    }
+  );
+
+
+  test(
+    'API-AUT-68 | EF-AUT-01 et section 4 : erreurs sur plusieurs champs',
+    async () => {
+
+      const r = await api<ReponseValidation>(
+        'POST',
+        '/api/auth/inscription',
+        {
+          corps: {
+            nom: 'A',
+            telephone: 'invalide',
+            motDePasse: 'abc',
+          },
+        }
+      );
+
+      console.log('[API-AUT-68]', {
+        statut: r.statut,
+        reponse: r.donnees,
+      });
+
+      expect(r.statut).toBe(400);
+
+      expect(typeof r.donnees.erreur)
+        .toBe('string');
+
+      expect(r.donnees.erreurs)
+        .toBeDefined();
+
+      for (const champ of [
+        'nom',
+        'telephone',
+        'motDePasse',
+      ]) {
+
+        expect.soft(r.donnees.erreurs)
+          .toHaveProperty(champ);
+
+        expect.soft(
+          typeof r.donnees.erreurs?.[champ]
+        ).toBe('string');
+
+      }
+
+    }
+  );
+
+});
+
+
+/**
+ * LOT 4 - Groupe H
+ * Utilisation du jeton d'un nouveau passager.
+ *
+ * Références :
+ * - EF-AUT-01
+ * - EF-AUT-02
+ * - EF-AUT-03
+ * - F5
+ * - EF-CYC-02
+ *
+ * Technique : séquence d'opérations.
+ */
+test(
+  'API-AUT-69 | EF-AUT-01/02/03 : utilisation du jeton après inscription',
+  async () => {
+
+    const telephone = '+237698123469';
+    const motDePasse = 'Test2026!';
+
+    // 1. Inscription.
+    const inscription = await api(
+      'POST',
+      '/api/auth/inscription',
+      {
+        corps: {
+          nom: 'Marie Kamga',
+          telephone,
+          motDePasse,
+        },
+      }
+    );
+
+    expect(inscription.statut).toBe(201);
+
+    // 2. Connexion.
+    const connexion = await api<{
+      token: string;
+      role: string;
+      id: string;
+    }>(
+      'POST',
+      '/api/auth/connexion',
+      {
+        corps: {
+          telephone,
+          motDePasse,
+        },
+      }
+    );
+
+    expect(connexion.statut).toBe(200);
+    expect(connexion.donnees.role).toBe('passager');
+
+    const jeton = connexion.donnees.token;
+
+    expect(typeof jeton).toBe('string');
+    expect(jeton.length).toBeGreaterThan(0);
+
+    // 3. Création d'une course avec le jeton.
+    const creation = await api<{
+      id: string;
+      etat: string;
+    }>(
+      'POST',
+      '/api/courses',
+      {
+        jeton,
+        corps: {
+          depart: {
+            lat: 4.0511,
+            lon: 9.7679,
+          },
+          arrivee: {
+            lat: 4.0521,
+            lon: 9.7679,
+          },
+        },
+      }
+    );
+
+    expect(creation.statut).toBe(201);
+    expect(creation.donnees.etat).toBe('DEMANDEE');
+
+    const idCourse = creation.donnees.id;
+
+    expect(typeof idCourse).toBe('string');
+    expect(idCourse.length).toBeGreaterThan(0);
+
+    // 4. Consultation de sa propre course.
+    const consultation = await api<{
+      id: string;
+      etat: string;
+    }>(
+      'GET',
+      `/api/courses/${idCourse}`,
+      { jeton }
+    );
+
+    expect(consultation.statut).toBe(200);
+    expect(consultation.donnees.id).toBe(idCourse);
+    expect(consultation.donnees.etat).toBe('DEMANDEE');
+
+  }
+);
 
