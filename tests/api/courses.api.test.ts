@@ -3330,7 +3330,7 @@ describe('LOT 4 - I3 Contrôle des débits', () => {
   // I3.3 - Deux demandes de paiement concurrentes.
 
   test(
-  'API-CRS-83 | EF-PAI-03/05/07 : absence de double débit concurrent',
+  'ANO-14 | API-CRS-83 | EF-PAI-03/05/07 : absence de double débit concurrent',
     async () => {
 
       const { id, passager } =
@@ -3779,7 +3779,7 @@ console.log(
  * Références : EF-PAI-04, EF-PAI-05.
  */
 test(
-  'API-CRS-89 | EF-PAI-05 : paiement unique avec latence de 3000 ms',
+  'ANO-14 | API-CRS-89 | EF-PAI-05 : paiement unique avec latence de 3000 ms',
   async () => {
 
     const { id, passager } =

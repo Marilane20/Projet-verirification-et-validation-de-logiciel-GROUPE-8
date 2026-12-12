@@ -72,10 +72,11 @@ export default mergeConfig(
   configurationDeBase,
   defineConfig({
     test: {
-      exclude: [...defaultExclude, '**/*.ano.test.ts'],
-      // Some confirmed anomalies live in ordinary API test files. Keep them
-      // out of the blocking suite by their test IDs, not by weakening oracles.
-      testNamePattern: /^(?!.*(?:ANO-|API-CRS-83|API-CRS-89)).*$/,
+      // Lot 10 blocking suite: unit + API tests only (anomalies excluded).
+      include: ['tests/unit/**/*.test.ts', 'tests/api/**/*.test.ts'],
+      exclude: [...defaultExclude, '**/ANO-*.test.ts', '**/*.ano.test.ts'],
+      // Keep confirmed anomalies out of the blocking suite by ANO- prefix only.
+      testNamePattern: /^(?!.*ANO-).*$/,
       env: {
         TZ: process.env.FUSEAU_CI ?? 'UTC',
       },

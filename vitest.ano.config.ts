@@ -11,7 +11,7 @@ export default defineConfig({
   oxc: { jsx: 'react-jsx' },
   test: {
     include: ['tests/**/*.test.ts', 'tests/**/*.test.tsx'],
-    testNamePattern: /(?:ANO-|API-CRS-83|API-CRS-89)/,
+    testNamePattern: /ANO-/,
     passWithNoTests: true,
     environment: 'node',
     env: { TEST_MODE: '1', TZ: 'UTC', PASSERELLE_TIMEOUT_MS: '200', JWT_SECRET: 'secret-de-test-tres-long-0123456789abcdef' },

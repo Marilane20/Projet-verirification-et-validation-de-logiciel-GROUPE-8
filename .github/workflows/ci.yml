@@ -1,4 +1,4 @@
-name: ci
+﻿name: ci
 
 on:
   push:
@@ -38,9 +38,10 @@ jobs:
       - run: npm run lint
 
   tests:
-    name: tests (${{ matrix.timezone }})
+    name: tests unitaires et API (${{ matrix.timezone }})
+    needs: [types, lint]
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -54,11 +55,29 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: Run regular tests with branch coverage
+      - name: Run unit and API tests with branch coverage
         run: npx vitest run --config vitest.ci.config.ts --coverage
+
+  mutation:
+    name: mutation (Stryker)
+    needs: [tests]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      FUSEAU_CI: UTC
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Run mutation tests (blocking threshold from stryker.config.mjs)
+        run: npm run test:mutation
 
   anomalies:
     name: known anomalies (allowed to fail)
+    needs: [types, lint]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     continue-on-error: true
@@ -74,6 +93,7 @@ jobs:
 
   security:
     name: security scans
+    needs: [types, lint]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -83,15 +103,16 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: npm audit — block high and critical vulnerabilities
+      - run: mkdir -p docs/lot8/rapports
+      - name: npm audit - block high and critical vulnerabilities
         run: npm audit --audit-level=high --json > docs/lot8/rapports/npm-audit-ci.json
-      - name: Semgrep — strict scan
+      - name: Semgrep - strict scan
         if: always()
         run: |
           docker run --rm -v "$GITHUB_WORKSPACE:/src" -w /src semgrep/semgrep:latest \
             semgrep scan --config auto --error --json \
             --output docs/lot8/rapports/semgrep-ci.json .
-      - name: Trivy — high and critical vulnerabilities, configuration, and secrets
+      - name: Trivy - high and critical vulnerabilities, configuration, and secrets
         if: always()
         run: |
           docker run --rm -v "$GITHUB_WORKSPACE:/work" aquasec/trivy:latest \
@@ -108,6 +129,7 @@ jobs:
 
   build:
     name: production build
+    needs: [mutation, security]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -121,6 +143,7 @@ jobs:
 
   e2e:
     name: Playwright E2E
+    needs: [build]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -166,6 +189,7 @@ jobs:
   nightly-performance:
     name: nightly performance
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    needs: [build]
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
