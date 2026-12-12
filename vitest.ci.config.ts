@@ -64,28 +64,45 @@
  *   sur " ERROR: Coverage for branches ... does not meet global threshold ".
  *   Puis remettre 80.
  */
-import { defaultExclude, defineConfig, mergeConfig } from 'vitest/config';
-import configurationDeBase from './vitest.config';
+import path from 'node:path';
+import { defaultExclude, defineConfig } from 'vitest/config';
 
-export default mergeConfig(
-  configurationDeBase,
-  defineConfig({
-    test: {
-      exclude: [
-        ...defaultExclude,
-        '**/ANO-*.test.ts',
-        '**/ANO-*.test.tsx',
-        '**/*.ano.test.ts',
-        '**/*.ano.test.tsx',
-      ],
-      env: {
-        TZ: process.env.FUSEAU_CI ?? 'UTC',
-      },
-      coverage: {
-        thresholds: {
-          branches: 80,
-        },
+/*
+ * Configuration autonome (et non mergeConfig) : avec mergeConfig, Vitest
+ * CONCATENE les tableaux include/exclude. La configuration de base inclut
+ * tous les fichiers de tests, donc les tests d'integration (qui exigent un
+ * serveur sur localhost:3000) etaient malgre tout executes dans le job
+ * bloquant.
+ */
+export default defineConfig({
+  resolve: { alias: { '@': path.resolve(__dirname, 'src') } },
+  oxc: { jsx: 'react-jsx' },
+  test: {
+    // Lot 10 blocking suite: unit + API tests only (anomalies excluded).
+    include: ['tests/unit/**/*.test.ts', 'tests/api/**/*.test.ts'],
+    exclude: [
+      ...defaultExclude,
+      '**/ANO-*.test.ts',
+      '**/ANO-*.test.tsx',
+      '**/*.ano.test.ts',
+      '**/*.ano.test.tsx',
+    ],
+    // Keep confirmed anomalies out of the blocking suite by ANO- prefix only.
+    testNamePattern: /^(?!.*ANO-).*$/,
+    environment: 'node',
+    env: {
+      TEST_MODE: '1',
+      TZ: process.env.FUSEAU_CI ?? 'UTC',
+      PASSERELLE_TIMEOUT_MS: '200',
+      JWT_SECRET: 'secret-de-test-tres-long-0123456789abcdef',
+    },
+    coverage: {
+      provider: 'v8',
+      include: ['src/domain/**', 'src/services/**'],
+      reporter: ['text', 'html'],
+      thresholds: {
+        branches: 80,
       },
     },
-  }),
-);
+  },
+});

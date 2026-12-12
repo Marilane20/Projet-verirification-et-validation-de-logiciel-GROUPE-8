@@ -37,8 +37,12 @@ const ROUTES: [RegExp, Module, string[]][] = [
 ];
 
 export interface Options { corps?: unknown; jeton?: string; maintenant?: Date | string; entetes?: Record<string, string> }
+// Type générique volontairement permissif : c'est un utilitaire de test,
+// chaque appel peut préciser le type attendu via api<Type>(...).
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export interface Reponse<T = any> { statut: number; donnees: T }
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function api<T = any>(methode: string, url: string, o: Options = {}): Promise<Reponse<T>> {
   const chemin = url.split('?')[0];
   for (const [re, mod, noms] of ROUTES) {
@@ -68,7 +72,7 @@ export async function reinitialiser() {
 }
 
 export async function jetonDe(telephone: string, motDePasse = MOT_DE_PASSE_DEMO): Promise<string> {
-  const r = await api('POST', '/api/auth/connexion', { corps: { telephone, motDePasse } });
+  const r = await api<{ token: string }>('POST', '/api/auth/connexion', { corps: { telephone, motDePasse } });
   if (r.statut !== 200) throw new Error(`connexion impossible pour ${telephone} : ${r.statut}`);
   return r.donnees.token;
 }
