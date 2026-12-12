@@ -436,7 +436,8 @@ test('ANO-10 | API-CRS-12 | EF-ATT-01 et 03 : refuse une attribution sans chauff
     );
 
     console.log(
-      `Attribution ${i + 1} :`,
+      'Attribution %d :',
+      i + 1,
       r.statut,
       JSON.stringify(r.donnees)
     );
