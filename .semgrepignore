@@ -1,0 +1,9 @@
+# Rapports generes (ZAP, npm audit, Semgrep, Trivy) : ce sont des artefacts,
+# pas du code source. Les scanner produit des faux positifs (liens http dans
+# le rapport HTML ZAP par exemple).
+docs/lot8/rapports/
+coverage/
+reports/
+test-results/
+playwright-report/
+.stryker-tmp/
