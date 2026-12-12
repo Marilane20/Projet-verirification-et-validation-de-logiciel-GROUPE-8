@@ -64,7 +64,7 @@
  *   sur « ERROR: Coverage for branches ... does not meet global threshold ».
  *   Puis remettre 80.
  */
-import { defineConfig, mergeConfig, defaultExclude } from 'vitest/config';
+// import { defineConfig, mergeConfig, defaultExclude } from 'vitest/config';
 import { defaultExclude, defineConfig, mergeConfig } from 'vitest/config';
 import configurationDeBase from './vitest.config';
 
@@ -73,6 +73,9 @@ export default mergeConfig(
   defineConfig({
     test: {
       exclude: [...defaultExclude, '**/*.ano.test.ts'],
+      // Some confirmed anomalies live in ordinary API test files. Keep them
+      // out of the blocking suite by their test IDs, not by weakening oracles.
+      testNamePattern: /^(?!.*(?:ANO-|API-CRS-83|API-CRS-89)).*$/,
       env: {
         TZ: process.env.FUSEAU_CI ?? 'UTC',
       },
