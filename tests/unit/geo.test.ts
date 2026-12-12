@@ -26,10 +26,10 @@ describe('geo', () => {
     expect(pointValide({ lat: -91, lon: 9 })).toBe(false);
     expect(pointValide({ lat: 4, lon: 181 })).toBe(false);
     expect(pointValide({ lat: 4, lon: -181 })).toBe(false);
-    expect(pointValide({ lat: NaN, lon: 9 } as any)).toBe(false);
-    expect(pointValide({ lat: 4, lon: Infinity } as any)).toBe(false);
-    expect(pointValide({ lat: '4', lon: 9 } as any)).toBe(false);
-    expect(pointValide({ lat: 4 } as any)).toBe(false);
+    expect(pointValide({ lat: NaN, lon: 9 })).toBe(false);
+    expect(pointValide({ lat: 4, lon: Infinity })).toBe(false);
+    expect(pointValide({ lat: '4', lon: 9 })).toBe(false);
+    expect(pointValide({ lat: 4 })).toBe(false);
     expect(pointValide(null)).toBe(false);
     expect(pointValide(undefined)).toBe(false);
   });

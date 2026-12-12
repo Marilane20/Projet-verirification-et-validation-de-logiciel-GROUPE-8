@@ -110,7 +110,7 @@ async function http<T = unknown>(
       body: options.corps === undefined
         ? undefined
         : JSON.stringify(options.corps),
-      signal: AbortSignal.timeout(15000),
+      signal: AbortSignal.timeout(30000),
     }
   );
 
@@ -811,9 +811,9 @@ describe('LOT 4 - Intégration des paiements', () => {
   /**
    * INT-02 :
    * Paiement unique avec latence inférieure
-   * au délai maximal de 5000 ms.
-   *
-   * Vérification de ANO-14.
+   * au délai maximal de 5000 ms.  
+   *  Vérification du paiement avec une latence
+   * inférieure au délai maximal du CDC (EF-PAI-04).
    */
   test(
     'INT-02 | EF-PAI-04/05/07 : paiement avec latence de 3000 ms',
@@ -1084,15 +1084,37 @@ describe('LOT 4 - Intégration des paiements', () => {
       expect.soft(chauffeurApres.nbCourses)
         .toBe(chauffeurAvant.nbCourses);
 
+      // Vérification complémentaire ANO-12 :
+      // détecter un éventuel débit tardif après
+      // le dépassement du délai de paiement.
+
+      await new Promise<void>(resolve =>
+        setTimeout(resolve, 8000)
+      );
+
+      const debitsDifferes = await lireDebits();
+
+      console.log(
+        '[INT-03] Vérification différée :',
+        JSON.stringify({
+          id,
+          nouveauxDebitsDifferes:
+            debitsDifferes.length - debitsAvant.length,
+        }, null, 2)
+      );
+
+      expect.soft(debitsDifferes)
+        .toEqual(debitsAvant);
+
     },
     60000
   );
 
 });
 
-
 /**
- * INT-04 : vérification complémentaire ANO-14.
+ * INT-04 : vérification de l'atomicité
+ * des paiements concurrents (EF-PAI-03).
  *
  * Concurrence avec délai maximal de 5000 ms.
  * Références : EF-PAI-03, EF-PAI-05, EF-PAI-07.

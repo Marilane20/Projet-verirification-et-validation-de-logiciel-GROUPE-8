@@ -5,20 +5,20 @@
  *  - vitest.config.ts doit continuer a inclure TOUS les tests, ANO- compris :
  *    c'est cette configuration que la notation automatique utilise.
  *  - Un test ANO- echoue PAR CONSTRUCTION sur la version G08. lot1.md,
- *    ligne 221 : « Les tests revelant un defaut restent actifs, EN ECHEC,
+ *    ligne 221 : " Les tests revelant un defaut restent actifs, EN ECHEC,
  *    prefixes ANO- et executes dans un job CI distinct autorise a echouer
- *    (lot 10) ». S'ils tournaient dans le job bloquant, le pipeline serait
+ *    (lot 10) ". S'ils tournaient dans le job bloquant, le pipeline serait
  *    rouge en permanence et les seuils ne voudraient plus rien dire.
  *
  * CE FICHIER NE FAIT QUE TROIS CHOSES, a partir de la configuration de base :
  *
- *  1. il RETIRE les fichiers *.ano.test.ts ;
+ *  1. il RETIRE les fichiers d'anomalies (*.ano.test.ts / ANO-*.test.ts) ;
  *
  *  2. il AJOUTE le seuil de couverture de branches, qui fait ECHOUER la
  *     commande si la couverture descend sous ce chiffre (porte de qualite).
  *     SEUIL : 80 % de branches. Ce chiffre n'est pas choisi ici, il vient du
  *     critere de sortie CS-04 du lot 1 (lot1.md ligne 208) :
- *     « CS-04 | Couverture des branches | >= 80 % (proposition) ».
+ *     " CS-04 | Couverture des branches | >= 80 % (proposition) ".
  *     ATTENTION : ce seuil n'est evalue que si la couverture est collectee,
  *     c'est-a-dire avec le drapeau --coverage (coverage.enabled vaut false par
  *     defaut). Le drapeau est donc OBLIGATOIRE dans le workflow ; verifie :
@@ -27,7 +27,7 @@
  *  3. il REND LE FUSEAU HORAIRE PILOTABLE DEPUIS L'EXTERIEUR, via la
  *     variable FUSEAU_CI.
  *
- *     L'etape 1 demande les tests « sous TZ=UTC et TZ=Africa/Douala ».
+ *     L'etape 1 demande les tests " sous TZ=UTC et TZ=Africa/Douala ".
  *     Deux obstacles mesures, pas supposes :
  *
  *     a) test.env de Vitest ECRASE process.env. Avec le TZ: 'UTC' en dur de
@@ -48,9 +48,9 @@
  *        localement avant de pousser.
  *
  *     Defaut sans la variable : UTC, pour que les executions locales restent
- *     reproductibles (regle 6 : « fuseau fixe »).
+ *     reproductibles (regle 6 : " fuseau fixe ").
  *
- * Notion du cours : seance 9, pipeline d'integration continue — porte de
+ * Notion du cours : seance 9, pipeline d'integration continue - porte de
  * qualite : un seuil non tenu fait echouer la construction.
  * Criteres de sortie servis : CS-04 (couverture des branches) et le critere
  * des tests ANO- (lot1.md ligne 221).
@@ -61,30 +61,48 @@
  *
  * POUR VERIFIER QUE LE SEUIL MORD VRAIMENT (sans toucher a src/) :
  *   passer branches: 80 a branches: 100, relancer : la commande doit echouer
- *   sur « ERROR: Coverage for branches ... does not meet global threshold ».
+ *   sur " ERROR: Coverage for branches ... does not meet global threshold ".
  *   Puis remettre 80.
  */
-// import { defineConfig, mergeConfig, defaultExclude } from 'vitest/config';
-import { defaultExclude, defineConfig, mergeConfig } from 'vitest/config';
-import configurationDeBase from './vitest.config';
+import path from 'node:path';
+import { defaultExclude, defineConfig } from 'vitest/config';
 
-export default mergeConfig(
-  configurationDeBase,
-  defineConfig({
-    test: {
-      // Lot 10 blocking suite: unit + API tests only (anomalies excluded).
-      include: ['tests/unit/**/*.test.ts', 'tests/api/**/*.test.ts'],
-      exclude: [...defaultExclude, '**/ANO-*.test.ts', '**/*.ano.test.ts'],
-      // Keep confirmed anomalies out of the blocking suite by ANO- prefix only.
-      testNamePattern: /^(?!.*ANO-).*$/,
-      env: {
-        TZ: process.env.FUSEAU_CI ?? 'UTC',
-      },
-      coverage: {
-        thresholds: {
-          branches: 80,
-        },
+/*
+ * Configuration autonome (et non mergeConfig) : avec mergeConfig, Vitest
+ * CONCATENE les tableaux include/exclude. La configuration de base inclut
+ * tous les fichiers de tests, donc les tests d'integration (qui exigent un
+ * serveur sur localhost:3000) etaient malgre tout executes dans le job
+ * bloquant.
+ */
+export default defineConfig({
+  resolve: { alias: { '@': path.resolve(__dirname, 'src') } },
+  oxc: { jsx: 'react-jsx' },
+  test: {
+    // Lot 10 blocking suite: unit + API tests only (anomalies excluded).
+    include: ['tests/unit/**/*.test.ts', 'tests/api/**/*.test.ts'],
+    exclude: [
+      ...defaultExclude,
+      '**/ANO-*.test.ts',
+      '**/ANO-*.test.tsx',
+      '**/*.ano.test.ts',
+      '**/*.ano.test.tsx',
+    ],
+    // Keep confirmed anomalies out of the blocking suite by ANO- prefix only.
+    testNamePattern: /^(?!.*ANO-).*$/,
+    environment: 'node',
+    env: {
+      TEST_MODE: '1',
+      TZ: process.env.FUSEAU_CI ?? 'UTC',
+      PASSERELLE_TIMEOUT_MS: '200',
+      JWT_SECRET: 'secret-de-test-tres-long-0123456789abcdef',
+    },
+    coverage: {
+      provider: 'v8',
+      include: ['src/domain/**', 'src/services/**'],
+      reporter: ['text', 'html'],
+      thresholds: {
+        branches: 80,
       },
     },
-  }),
-);
+  },
+});
